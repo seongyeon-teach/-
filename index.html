@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>성심당 대전역점 탈출! 빵 먹기 게임</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+        body {
+            font-family: 'Jua', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            image-rendering: pixelated;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 overflow-hidden select-none">
+
+    <!-- Game Container -->
+    <div class="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border-4 border-amber-500 overflow-hidden flex flex-col">
+        
+        <!-- Header / Score Board -->
+        <div class="bg-amber-500 text-white p-3 flex justify-between items-center px-6">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🍞</span>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold leading-tight">성심당 대전역점 탈출!</h1>
+                    <p class="text-xs text-amber-100">복잡한 사람들을 피해 빵을 모으세요!</p>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-amber-100">내 빵 주머니</div>
+                <div class="text-xl sm:text-2xl font-black text-yellow-200" id="score-display">0 / 10</div>
+            </div>
+        </div>
+
+        <!-- Notification Bar -->
+        <div class="bg-amber-100 text-amber-800 text-center py-1.5 px-3 text-sm font-semibold border-b border-amber-200 h-9 flex items-center justify-center overflow-hidden" id="notification-bar">
+            초록색 시작 버튼을 누르면 성심당이 열립니다!
+        </div>
+
+        <!-- Canvas Area -->
+        <div class="relative flex-1 bg-amber-100 flex items-center justify-center" style="aspect-ratio: 4/3;">
+            <canvas id="gameCanvas" class="w-full h-full bg-[#fdf6e2]"></canvas>
+
+            <!-- Start / Game Over / Success Overlays -->
+            <div id="overlay" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center p-6 text-center z-10">
+                <!-- Start View -->
+                <div id="start-view" class="space-y-4">
+                    <span class="text-6xl animate-bounce inline-block">🍞🏃‍♂️💨</span>
+                    <h2 class="text-2xl sm:text-3xl text-yellow-300 font-bold">인파 속 대탈출!</h2>
+                    <p class="text-white text-sm sm:text-base max-w-sm leading-relaxed">
+                        성심당 대전역점은 지금 인산인해!<br>
+                        사람들과 부딪히면 빵을 잃고 기절합니다.<br>
+                        <strong class="text-yellow-300">맛있는 빵 10개</strong>를 모아 무사히 대전역 광장으로 탈출하세요!
+                    </p>
+                    <button id="start-btn" class="bg-green-500 hover:bg-green-600 active:scale-95 text-white text-xl font-bold py-3 px-8 rounded-full border-b-4 border-green-700 shadow-lg transition-transform">
+                        게임 시작하기
+                    </button>
+                </div>
+
+                <!-- Success View -->
+                <div id="success-view" class="hidden space-y-4">
+                    <span class="text-6xl animate-pulse inline-block">🎉🏆✨</span>
+                    <h2 class="text-3xl text-yellow-300 font-bold">탈출 성공!</h2>
+                    <p class="text-white text-base leading-relaxed">
+                        와우! 복잡한 인파를 뚫고<br>
+                        맛있는 성심당 빵 10개를 챙겨 대전역 광장으로 나왔습니다!
+                    </p>
+                    
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center items-center max-w-xs mx-auto">
+                        <div class="bg-white/20 rounded-xl p-3 w-full sm:w-auto">
+                            <span class="text-white text-sm">걸린 시간: <span id="success-time" class="text-yellow-200 font-bold">0</span>초</span>
+                        </div>
+                        <div class="bg-amber-500/40 border border-amber-400 rounded-xl p-3 w-full sm:w-auto animate-bounce">
+                            <span class="text-white text-sm">🔑 비밀 암호: <span class="text-yellow-300 font-black text-lg">"동"</span></span>
+                        </div>
+                    </div>
+                    <br>
+                    <button id="retry-btn-success" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-lg font-bold py-2.5 px-6 rounded-full border-b-4 border-amber-700 shadow-lg transition-transform">
+                        다시 도전하기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls Guide (Desktop) / Mobile Joystick -->
+        <div class="bg-stone-100 p-4 border-t border-stone-200 flex flex-col items-center gap-4">
+            
+            <!-- Mobile Virtual Joystick / Buttons -->
+            <div class="flex items-center justify-between w-full max-w-md">
+                
+                <!-- Instruction Labels -->
+                <div class="text-xs text-stone-500 space-y-1">
+                    <p class="font-bold text-stone-700"><i class="fa-solid fa-gamepad mr-1"></i> 조작 방법</p>
+                    <p>• PC: 방향키 (↑, ↓, ←, →)</p>
+                    <p>• 모바일: 우측 가상 패드 터치</p>
+                    <p class="mt-2 text-red-500 font-bold">• 사람 충돌 시: 1초 기절 및 빵 -1</p>
+                </div>
+
+                <!-- Virtual D-PAD for Touch Screens -->
+                <div class="grid grid-cols-3 gap-1.5 w-32 h-32 relative">
+                    <div></div>
+                    <button id="btn-up" class="bg-stone-700 active:bg-amber-500 text-white rounded-lg flex items-center justify-center text-lg h-10 w-10 mx-auto shadow-md">
+                        <i class="fa-solid fa-chevron-up"></i>
+                    </button>
+                    <div></div>
+                    
+                    <button id="btn-left" class="bg-stone-700 active:bg-amber-500 text-white rounded-lg flex items-center justify-center text-lg h-10 w-10 mx-auto shadow-md">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <div class="bg-stone-300 rounded-full w-6 h-6 m-auto"></div>
+                    <button id="btn-right" class="bg-stone-700 active:bg-amber-500 text-white rounded-lg flex items-center justify-center text-lg h-10 w-10 mx-auto shadow-md">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                    
+                    <div></div>
+                    <button id="btn-down" class="bg-stone-700 active:bg-amber-500 text-white rounded-lg flex items-center justify-center text-lg h-10 w-10 mx-auto shadow-md">
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                    <div></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Attribution -->
+    <div class="text-center text-xs text-stone-400 mt-4 max-w-md">
+        본 게임은 성심당의 실제 브랜드 명성을 모티브로 한 팬 메이드 미니게임입니다.<br>
+        맛있는 튀김소보로와 부추빵을 상상하며 즐겨보세요!
+    </div>
+
+    <!-- Sound Effects using Web Audio API -->
+    <script>
+        // Web Audio API helper for sound effects without external file dependencies
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'get') {
+                // Happy high pitch chime for Bread 
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                osc.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.15); // C6
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'hit') {
+                // Disappointing low buzzing tone for Person collision
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(80, audioCtx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.35);
+            } else if (type === 'win') {
+                // Success fanfare
+                const now = audioCtx.currentTime;
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, index) => {
+                    const noteOsc = audioCtx.createOscillator();
+                    const noteGain = audioCtx.createGain();
+                    noteOsc.connect(noteGain);
+                    noteGain.connect(audioCtx.destination);
+                    noteOsc.frequency.setValueAtTime(freq, now + index * 0.08);
+                    noteGain.gain.setValueAtTime(0.1, now + index * 0.08);
+                    noteGain.gain.exponentialRampToValueAtTime(0.01, now + index * 0.08 + 0.4);
+                    noteOsc.start(now + index * 0.08);
+                    noteOsc.stop(now + index * 0.08 + 0.4);
+                });
+            }
+        }
+    </script>
+
+    <!-- Game Engine -->
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set high-DPI canvas
+        const dpr = window.devicePixelRatio || 1;
+        const baseWidth = 400;
+        const baseHeight = 300;
+        canvas.width = baseWidth * dpr;
+        canvas.height = baseHeight * dpr;
+        ctx.scale(dpr, dpr);
+
+        // Constant Definitions
+        const GOAL_SCORE = 10;
+        const GRID_SIZE = 20;
+
+        // Game State Variables
+        let gameStarted = false;
+        let score = 0;
+        let startTime = 0;
+        let spawnTimer = null;
+        let gameLoopId = null;
+
+        // Player Attributes
+        const player = {
+            x: baseWidth / 2,
+            y: baseHeight / 2,
+            radius: 8,
+            speed: 2,
+            isStunned: false,
+            stunEndTime: 0,
+            angle: 0,
+            color: '#f59e0b', // Amber/Yellow Bread color
+            trail: []
+        };
+
+        // Arrays for Game Entities
+        let entities = []; // { x, y, type: 'bread'|'person', size, spawnTime, name }
+        let particles = []; // Floating score/dust details
+
+        // Keyboard Controls State
+        const keys = {
+            ArrowUp: false,
+            ArrowDown: false,
+            ArrowLeft: false,
+            ArrowRight: false
+        };
+
+        // Mobile Controls State
+        const mobileKeys = {
+            up: false,
+            down: false,
+            left: false,
+            right: false
+        };
+
+        // Input Listeners (Keyboard)
+        window.addEventListener('keydown', (e) => {
+            if (e.key in keys) {
+                keys[e.key] = true;
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key in keys) {
+                keys[e.key] = false;
+                e.preventDefault();
+            }
+        });
+
+        // Setup touch-based D-pad buttons
+        function setupTouchBtn(id, keyName) {
+            const btn = document.getElementById(id);
+            const startPress = (e) => {
+                mobileKeys[keyName] = true;
+                btn.classList.add('bg-amber-500');
+                e.preventDefault();
+            };
+            const endPress = (e) => {
+                mobileKeys[keyName] = false;
+                btn.classList.remove('bg-amber-500');
+                e.preventDefault();
+            };
+            btn.addEventListener('mousedown', startPress);
+            btn.addEventListener('mouseup', endPress);
+            btn.addEventListener('mouseleave', endPress);
+            btn.addEventListener('touchstart', startPress);
+            btn.addEventListener('touchend', endPress);
+        }
+
+        setupTouchBtn('btn-up', 'up');
+        setupTouchBtn('btn-down', 'down');
+        setupTouchBtn('btn-left', 'left');
+        setupTouchBtn('btn-right', 'right');
+
+        // Notification Helper
+        const notificationBar = document.getElementById('notification-bar');
+        function setNotification(text, alert = false) {
+            notificationBar.innerText = text;
+            if (alert) {
+                notificationBar.className = "bg-red-100 text-red-800 text-center py-1.5 px-3 text-sm font-semibold border-b border-red-200 h-9 flex items-center justify-center overflow-hidden animate-pulse";
+            } else {
+                notificationBar.className = "bg-amber-100 text-amber-800 text-center py-1.5 px-3 text-sm font-semibold border-b border-amber-200 h-9 flex items-center justify-center overflow-hidden";
+            }
+        }
+
+        // Particle System Maker
+        function createExplosion(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    radius: Math.random() * 3 + 1,
+                    alpha: 1,
+                    color: color,
+                    decay: Math.random() * 0.03 + 0.02
+                });
+            }
+        }
+
+        // Floating Text Particle
+        function createFloatingText(x, y, text, color) {
+            particles.push({
+                x: x,
+                y: y - 10,
+                vx: (Math.random() - 0.5) * 1,
+                vy: -1.5,
+                text: text,
+                alpha: 1,
+                color: color,
+                decay: 0.02,
+                isText: true
+            });
+        }
+
+        // Start and Stop Functions
+        function startGame() {
+            document.getElementById('overlay').classList.add('hidden');
+            score = 0;
+            updateScoreboard();
+            entities = [];
+            particles = [];
+            player.x = baseWidth / 2;
+            player.y = baseHeight / 2;
+            player.isStunned = false;
+            player.trail = [];
+            startTime = Date.now();
+            gameStarted = true;
+
+            setNotification("성심당 대전역점 오픈! 맛있는 빵을 주우세요! 🥐");
+
+            // Timed Spawn of Bread and People
+            if (spawnTimer) clearInterval(spawnTimer);
+            spawnTimer = setInterval(() => {
+                if (!gameStarted) return;
+                spawnRandomEntity();
+            }, 800); // 조금 더 박진감 있게 0.8초마다 생성
+
+            if (gameLoopId) cancelAnimationFrame(gameLoopId);
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function spawnRandomEntity() {
+            // Keep maximum screen entities safe
+            if (entities.length > 25) {
+                entities.shift(); // Remove oldest to prevent overcrowding
+            }
+
+            const padding = 15;
+            const x = Math.floor(Math.random() * (baseWidth - padding * 2)) + padding;
+            const y = Math.floor(Math.random() * (baseHeight - padding * 2)) + padding;
+
+            // 70% Bread, 30% Person (Obstacle)
+            const isBread = Math.random() < 0.7;
+
+            entities.push({
+                x: x,
+                y: y,
+                type: isBread ? 'bread' : 'person',
+                size: isBread ? 9 : 10,
+                pulse: 0,
+                spawnTime: Date.now()
+            });
+        }
+
+        function updateScoreboard() {
+            document.getElementById('score-display').innerText = `${score} / ${GOAL_SCORE}`;
+        }
+
+        // Draw Helpers
+        function drawPlayer(ctx) {
+            // Shadow
+            ctx.beginPath();
+            ctx.ellipse(player.x, player.y + 6, player.radius * 0.8, player.radius * 0.3, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.15)';
+            ctx.fill();
+
+            // Stun effect rendering
+            if (player.isStunned) {
+                ctx.save();
+                // Draw stars overhead
+                const angle = (Date.now() / 150) % (Math.PI * 2);
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = '8px Arial';
+                ctx.fillText("💫", player.x - 5 + Math.cos(angle)*8, player.y - 12 + Math.sin(angle)*3);
+                ctx.restore();
+            }
+
+            // Player body (Chef Hat character or Baker)
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = player.isStunned ? '#9ca3af' : '#fbbf24'; // Gray if stunned
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#78350f';
+            ctx.stroke();
+
+            // Face details
+            ctx.fillStyle = '#78350f';
+            if (player.isStunned) {
+                // X X Eyes
+                ctx.font = 'bold 8px Arial';
+                ctx.fillText('x', player.x - 5, player.y + 1);
+                ctx.fillText('x', player.x + 1, player.y + 1);
+            } else {
+                // Happy eyes
+                ctx.beginPath();
+                ctx.arc(player.x - 3, player.y - 1, 1.5, 0, Math.PI, true);
+                ctx.arc(player.x + 3, player.y - 1, 1.5, 0, Math.PI, true);
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Smile
+                ctx.beginPath();
+                ctx.arc(player.x, player.y + 2, 2, 0, Math.PI);
+                ctx.stroke();
+            }
+
+            // Baker's Chef Hat
+            ctx.beginPath();
+            ctx.arc(player.x, player.y - player.radius + 1, 5, 0, Math.PI * 2);
+            ctx.arc(player.x - 3, player.y - player.radius + 2, 4, 0, Math.PI * 2);
+            ctx.arc(player.x + 3, player.y - player.radius + 2, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+
+        function drawEntity(ctx, entity) {
+            const pulseSize = entity.size + Math.sin(Date.now() / 200 + entity.x) * 1.5;
+
+            ctx.save();
+            // Entity Shadow
+            ctx.beginPath();
+            ctx.ellipse(entity.x, entity.y + entity.size - 2, entity.size * 0.7, entity.size * 0.25, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.1)';
+            ctx.fill();
+
+            if (entity.type === 'bread') {
+                // Delicious Soboro/Croissant Shape
+                ctx.translate(entity.x, entity.y);
+                ctx.rotate(Math.sin(Date.now() / 400 + entity.x) * 0.1);
+
+                // Main bread body
+                ctx.beginPath();
+                ctx.ellipse(0, 0, pulseSize, pulseSize * 0.7, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#d97706'; // Golden brown
+                ctx.fill();
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Soboro crumbles/details
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(-3, -2, 1.5, 0, Math.PI * 2);
+                ctx.arc(2, 2, 1.8, 0, Math.PI * 2);
+                ctx.arc(4, -1, 1.2, 0, Math.PI * 2);
+                ctx.arc(-1, 3, 1.6, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Sparkle indicator for active bread
+                if (Math.random() < 0.05) {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillText('✨', -10 + Math.random()*20, -10 + Math.random()*20);
+                }
+
+            } else {
+                // 'Person' obstacle (Rushing crowd customer looking busy)
+                ctx.translate(entity.x, entity.y);
+                
+                // Head/Face
+                ctx.beginPath();
+                ctx.arc(0, 0, pulseSize * 0.9, 0, Math.PI * 2);
+                ctx.fillStyle = '#f87171'; // Reddish face representing anger/rush
+                ctx.fill();
+                ctx.strokeStyle = '#7f1d1d';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Sweating / Anxious emotion symbols
+                ctx.fillStyle = '#3b82f6';
+                ctx.font = 'bold 8px system-ui';
+                ctx.fillText('💦', 4, -4);
+
+                // Determined / Rushing Angry eyes
+                ctx.strokeStyle = '#7f1d1d';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-5, -2); ctx.lineTo(-1, -1); // Slanted angry brows
+                ctx.moveTo(5, -2); ctx.lineTo(1, -1);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Core Game Loop
+        function gameLoop() {
+            if (!gameStarted) return;
+
+            // Handle Stun State recovery
+            if (player.isStunned && Date.now() > player.stunEndTime) {
+                player.isStunned = false;
+                setNotification("기절에서 회복되었습니다! 다시 빵을 모으세요! 🥐");
+            }
+
+            // 1. Physics & Movement
+            if (!player.isStunned) {
+                let dx = 0;
+                let dy = 0;
+
+                if (keys.ArrowUp || mobileKeys.up) dy -= 1;
+                if (keys.ArrowDown || mobileKeys.down) dy += 1;
+                if (keys.ArrowLeft || mobileKeys.left) dx -= 1;
+                if (keys.ArrowRight || mobileKeys.right) dx += 1;
+
+                // Normalize movement vector for diagonal speed consistency
+                if (dx !== 0 || dy !== 0) {
+                    const length = Math.sqrt(dx * dx + dy * dy);
+                    player.x += (dx / length) * player.speed;
+                    player.y += (dy / length) * player.speed;
+                    
+                    // Rotate slightly towards movement
+                    player.angle = Math.atan2(dy, dx);
+                }
+
+                // Prevent going outside boundaries
+                player.x = Math.max(player.radius, Math.min(baseWidth - player.radius, player.x));
+                player.y = Math.max(player.radius, Math.min(baseHeight - player.radius, player.y));
+            }
+
+            // 2. Collision Detection
+            for (let i = entities.length - 1; i >= 0; i--) {
+                const entity = entities[i];
+                const dist = Math.hypot(player.x - entity.x, player.y - entity.y);
+
+                // Collision criteria
+                if (dist < player.radius + entity.size) {
+                    if (entity.type === 'bread') {
+                        // 1) Collected delicious bread
+                        score += 1;
+                        playSound('get');
+                        updateScoreboard();
+                        createExplosion(entity.x, entity.y, '#f59e0b', 12);
+                        createFloatingText(entity.x, entity.y, '+1 빵!', '#d97706');
+                        setNotification(`✨ 맛있는 빵을 획득했습니다! (현재: ${score}/${GOAL_SCORE}개)`);
+
+                        entities.splice(i, 1);
+
+                        // Win check
+                        if (score >= GOAL_SCORE) {
+                            handleSuccess();
+                        }
+                    } else if (entity.type === 'person') {
+                        // 2) Collided with rushing crowd (obstacle)
+                        if (!player.isStunned) {
+                            playSound('hit');
+                            createExplosion(entity.x, entity.y, '#ef4444', 15);
+                            createFloatingText(player.x, player.y, '으악! 빵 분실!', '#ef4444');
+                            setNotification(`😱 으악! 사람들과 부딪혀서 빵을 놓쳤습니다!`, true);
+
+                            // Score deduction penalty (min 0)
+                            if (score > 0) {
+                                score -= 1;
+                                updateScoreboard();
+                            }
+
+                            // Remove culprit person
+                            entities.splice(i, 1);
+
+                            // Stun player for 1 second
+                            player.isStunned = true;
+                            player.stunEndTime = Date.now() + 1000;
+                        }
+                    }
+                }
+            }
+
+            // 3. Clear Canvas
+            ctx.clearRect(0, 0, baseWidth, baseHeight);
+
+            // Draw Background Tiles or grid for 성심당 interior look
+            ctx.fillStyle = '#fef3c7';
+            for (let x = 0; x < baseWidth; x += GRID_SIZE * 2) {
+                for (let y = 0; y < baseHeight; y += GRID_SIZE * 2) {
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.fillRect(x + GRID_SIZE, y + GRID_SIZE, GRID_SIZE, GRID_SIZE);
+                }
+            }
+
+            // Draw Entities
+            entities.forEach(entity => drawEntity(ctx, entity));
+
+            // Draw Player
+            drawPlayer(ctx);
+
+            // Draw & Update Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                if (p.isText) {
+                    ctx.fillStyle = p.color;
+                    ctx.font = 'bold 11px "Jua", sans-serif';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3;
+                    ctx.strokeText(p.text, p.x - 15, p.y);
+                    ctx.fillText(p.text, p.x - 15, p.y);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Next Frame loop
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function handleSuccess() {
+            gameStarted = false;
+            clearInterval(spawnTimer);
+            cancelAnimationFrame(gameLoopId);
+            playSound('win');
+
+            const finalTime = ((Date.now() - startTime) / 1000).toFixed(1);
+            document.getElementById('success-time').innerText = finalTime;
+
+            // Transition Overlay View
+            document.getElementById('start-view').classList.add('hidden');
+            document.getElementById('success-view').classList.remove('hidden');
+            document.getElementById('overlay').classList.remove('hidden');
+
+            setNotification("🎉 축하합니다! 대전역 광장으로 성공적으로 탈출했습니다! 🎉");
+        }
+
+        // Action Trigger Listeners
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('retry-btn-success').addEventListener('click', startGame);
+    </script>
+</body>
+</html>
